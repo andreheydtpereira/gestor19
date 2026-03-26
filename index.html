@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prometeon Gestão Estruturada 19.0</title>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore-compat.js"></script>
+  <style>
+    :root{
+      --bg:#071426; --panel:#0f2238; --line:#244766; --text:#eef5fb; --muted:#9fb6cb;
+      --blue:#4f8cff; --green:#2d9f5c; --yellow:#d89b16; --red:#c45151; --orange:#c96a17;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#06111f,#081729);color:var(--text);font-family:Arial,sans-serif}
+    .wrap{max-width:1440px;margin:0 auto;padding:16px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+    .grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+    @media(max-width:1000px){.g2,.g3,.g4{grid-template-columns:1fr}}
+    h1,h2,h3,h4{margin:0 0 10px}
+    label{display:block;margin:6px 0 4px;font-size:12px;color:var(--muted)}
+    input,select,textarea,button{font:inherit}
+    input,select,textarea{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:#0b1d31;color:var(--text)}
+    textarea{min-height:88px}
+    button{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#173a5e;color:#fff;cursor:pointer}
+    button.primary{background:var(--blue)} button.success{background:#143c23} button.warn{background:#4b3410}
+    button.danger{background:#4d1a1a} button.ghost{background:transparent}
+    .row{display:flex;gap:8px;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .small{font-size:12px;color:var(--muted)} .hidden{display:none!important}
+    .pill{display:inline-block;padding:4px 8px;border-radius:999px;background:#0b1d31;border:1px solid var(--line);font-size:11px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tab{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#112c48;cursor:pointer}.tab.active{background:#265d95}
+    .item{background:rgba(0,0,0,.16);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+    .kpi{padding:12px;border-radius:14px;background:#0b1d31;border:1px solid var(--line)} .kpi strong{display:block;font-size:24px}
+    .error{padding:10px;border-radius:12px;background:#341515;border:1px solid #6b2d2d;color:#ffd3d3;margin-top:8px}
+    .ok{padding:10px;border-radius:12px;background:#123120;border:1px solid #2d6b3f;color:#c8f7d6;margin-top:8px}
+    .status-aberta{background:#173a5e}.status-em_atendimento{background:#6d4f14}.status-concluida{background:#184b2c}
+    .status-aguardando_material{background:#4b3410}.status-aguardando_parada{background:#4d1a1a}.status-nao_concluida{background:#5b2330}
+    .material-nao_definido{background:#4c3a12}.material-sem_material{background:#173a5e}.material-material_separado{background:#184b2c}.material-aguardando_material{background:#4d1a1a}
+    .metric{min-width:180px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0b1d31}
+    .bar{height:10px;border-radius:999px;background:#071019;border:1px solid var(--line);overflow:hidden}
+    .fill-hours{height:100%;background:var(--blue)} .fill-effort{height:100%;background:var(--yellow)}
+    .scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+    #loading{position:fixed;inset:0;background:rgba(3,10,20,.94);display:flex;align-items:center;justify-content:center;z-index:9999;font-size:18px}
+    pre{white-space:pre-wrap;word-break:break-word;background:#0b1d31;border:1px solid var(--line);padding:10px;border-radius:12px}
+    .tight button{padding:6px 9px;font-size:12px}
+  </style>
+</head>
+<body>
+<div id="loading">Carregando sistema…</div>
+
+<div class="wrap">
+  <div class="between">
+    <div>
+      <h1>Prometeon Gestão Estruturada 19.0</h1>
+      <div class="small">Programar dia, materiais, preparo do dia seguinte, WhatsApp, horas de preparação e execução, equipe necessária e persistência.</div>
+    </div>
+    <div id="topbar" class="row hidden">
+      <span id="userTag" class="pill"></span>
+      <button id="btnLogout" class="danger">Sair</button>
+    </div>
+  </div>
+
+  <div id="fatalCard" class="card hidden">
+    <h3>Diagnóstico</h3>
+    <div id="fatalMsg" class="error"></div>
+  </div>
+
+  <div id="setupCard" class="card hidden">
+    <h3>Configuração do Firebase</h3>
+    <div class="small">Cole o objeto firebaseConfig do seu app web.</div>
+    <label>firebaseConfig JSON</label>
+    <textarea id="firebaseConfigInput" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'></textarea>
+    <div class="row">
+      <button id="btnSaveConfig" class="primary">Salvar configuração</button>
+      <button id="btnUseSample" class="ghost">Usar exemplo</button>
+      <button id="btnClearConfig" class="danger">Limpar configuração</button>
+    </div>
+    <div id="setupMsg" class="small"></div>
+  </div>
+
+  <div id="authCard" class="card hidden">
+    <div class="row">
+      <button id="authTabLogin" class="primary">Entrar</button>
+      <button id="authTabBootstrap" class="ghost">Primeiro acesso</button>
+      <button id="authTabSetup" class="ghost">Configuração Firebase</button>
+    </div>
+
+    <div id="loginBox">
+      <h3>Acesso</h3>
+      <div class="grid g2">
+        <div><label>Email</label><input id="authEmail" type="email"></div>
+        <div><label>Senha</label><input id="authPass" type="password"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnLogin" class="primary">Entrar</button>
+        <button id="btnResetPassword" class="ghost">Resetar senha</button>
+      </div>
+      <div id="authMsg" class="small"></div>
+    </div>
+
+    <div id="bootstrapBox" class="hidden">
+      <h3>Primeiro acesso</h3>
+      <div class="small">Cria o gestor global inicial no Authentication e no Firestore.</div>
+      <div class="grid g3">
+        <div><label>Nome</label><input id="bootName"></div>
+        <div><label>Email</label><input id="bootEmail" type="email"></div>
+        <div><label>Senha</label><input id="bootPass" type="password"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnBootstrap" class="primary">Criar gestor global inicial</button>
+      </div>
+      <div id="bootMsg" class="small"></div>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <div class="between">
+        <div>
+          <h3>Painel</h3>
+          <div id="scopeInfo" class="small"></div>
+        </div>
+        <div class="row">
+          <button id="btnSendSummaryWA" class="warn">Enviar resumo no WhatsApp</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="programacao">Programação do dia</button>
+      <button class="tab" data-tab="pendencias">Pendências</button>
+      <button class="tab" data-tab="materiais">Materiais</button>
+      <button class="tab" data-tab="usuarios">Usuários</button>
+      <button class="tab" data-tab="estrutura">Estrutura</button>
+      <button class="tab" data-tab="historico">Histórico</button>
+    </div>
+
+    <div id="tab-dashboard">
+      <div class="card">
+        <h3>Indicadores</h3>
+        <div id="kpis" class="grid g4"></div>
+        <div id="alerts"></div>
+      </div>
+    </div>
+
+    <div id="tab-programacao" class="hidden">
+      <div class="card">
+        <div class="between">
+          <div>
+            <h3>Programação do dia</h3>
+            <div class="small">Prioridade por criticidade, distribuição por esforço, horas de preparação e execução, equipe necessária.</div>
+          </div>
+          <div class="row">
+            <button id="btnSendPlanWA" class="warn">WhatsApp programação</button>
+            <button id="btnSendMaterialsWA" class="warn">WhatsApp materiais</button>
+          </div>
+        </div>
+        <div class="grid g4">
+          <div><label>Setor</label><select id="planSetor"></select></div>
+          <div><label>Área</label><select id="planArea"></select></div>
+          <div><label>Data</label><input id="planDate" type="date"></div>
+          <div><label>&nbsp;</label><button id="btnProgramarDia" class="primary">Programar dia</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Preparar materiais do dia seguinte</h3>
+        <div class="small">Pendências programadas sem material separado aparecem aqui. Pendências com aguardando material ficam fora da programação.</div>
+        <div id="prepSummary"></div>
+        <div id="prepList"></div>
+      </div>
+
+      <div class="card">
+        <h3>Lista consolidada de materiais do dia</h3>
+        <div id="materialsDayList"></div>
+      </div>
+
+      <div class="card">
+        <h3>Resultado da programação</h3>
+        <div id="planSummary"></div>
+        <div id="planAssignments"></div>
+      </div>
+    </div>
+
+    <div id="tab-pendencias" class="hidden">
+      <div class="card">
+        <h3>Nova pendência</h3>
+        <div class="grid g4">
+          <div><label>Título</label><input id="taskTitle"></div>
+          <div><label>Setor</label><select id="taskSetor"></select></div>
+          <div><label>Área</label><select id="taskArea"></select></div>
+          <div><label>Máquina</label><input id="taskMachine"></div>
+        </div>
+        <div class="grid g4">
+          <div><label>Criticidade</label><select id="taskCriticality">
+            <option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option>
+          </select></div>
+          <div><label>Status</label><select id="taskStatus">
+            <option value="aberta">Aberta</option><option value="em_atendimento">Em atendimento</option><option value="concluida">Concluída</option><option value="aguardando_material">Aguardando material</option><option value="aguardando_parada">Aguardando parada</option><option value="nao_concluida">Não concluída</option>
+          </select></div>
+          <div><label>Status do material</label><select id="taskMaterialStatus">
+            <option value="nao_definido">Não definido</option><option value="sem_material">Sem material</option><option value="material_separado">Material separado</option><option value="aguardando_material">Aguardando material</option>
+          </select></div>
+          <div><label>Esforço</label><select id="taskEffort">
+            <option value="1">Leve</option><option value="2">Moderado</option><option value="3">Pesado</option><option value="4">Muito pesado</option>
+          </select></div>
+        </div>
+        <div class="grid g4">
+          <div><label>Horas preparação</label><input id="taskPrepHours" type="number" step="0.5" value="0"></div>
+          <div><label>Horas execução</label><input id="taskExecHours" type="number" step="0.5" value="1"></div>
+          <div><label>Qtd manutentores</label><input id="taskTechsRequired" type="number" min="1" step="1" value="1"></div>
+          <div><label>&nbsp;</label><button id="btnSaveTask" class="primary">Salvar pendência</button></div>
+        </div>
+        <label>Observação</label>
+        <textarea id="taskNote"></textarea>
+
+        <div class="card" style="margin-top:12px">
+          <h4>Materiais da pendência</h4>
+          <div class="grid g4">
+            <div><label>Material</label><select id="taskMaterialSelect"></select></div>
+            <div><label>Quantidade</label><input id="taskMaterialQty" type="number" step="0.01" value="1"></div>
+            <div><label>&nbsp;</label><button id="btnAddTaskMaterial" class="success">Adicionar material</button></div>
+            <div><label>&nbsp;</label><button id="btnClearTaskMaterials" class="ghost">Limpar materiais</button></div>
+          </div>
+          <div id="taskMaterialDraftList"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Lista de pendências</h3>
+        <div id="taskList"></div>
+      </div>
+    </div>
+
+    <div id="tab-materiais" class="hidden">
+      <div class="card">
+        <h3>Cadastro de materiais</h3>
+        <div class="grid g4">
+          <div><label>Nome</label><input id="materialName"></div>
+          <div><label>Categoria</label><input id="materialCategory"></div>
+          <div><label>Unidade</label><input id="materialUnit" value="un"></div>
+          <div><label>&nbsp;</label><button id="btnSaveMaterial" class="primary">Salvar material</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Lista de materiais</h3>
+        <div id="materialsList"></div>
+      </div>
+    </div>
+
+    <div id="tab-usuarios" class="hidden">
+      <div class="card">
+        <h3>Usuários</h3>
+        <div id="userCreateBox">
+          <div class="grid g4">
+            <div><label>Nome</label><input id="newUserName"></div>
+            <div><label>Email</label><input id="newUserEmail" type="email"></div>
+            <div><label>Senha</label><input id="newUserPass" type="password"></div>
+            <div><label>Perfil</label><select id="newUserRole">
+              <option value="manutentor">Manutentor</option><option value="gestor_area">Gestor área</option><option value="gestor_global">Gestor global</option>
+            </select></div>
+          </div>
+          <div class="grid g2">
+            <div><label>Setor principal</label><select id="newUserSetor"></select></div>
+            <div><label>Área principal</label><select id="newUserArea"></select></div>
+          </div>
+          <div class="row" style="margin-top:8px"><button id="btnCreateUser" class="primary">Criar usuário</button></div>
+          <div id="createUserMsg" class="small"></div>
+        </div>
+        <div id="userList"></div>
+      </div>
+    </div>
+
+    <div id="tab-estrutura" class="hidden">
+      <div class="card">
+        <h3>Estrutura</h3>
+        <div class="grid g3">
+          <div>
+            <label>Novo setor</label>
+            <input id="newSetorNome" placeholder="Ex.: UPGR">
+            <div class="row" style="margin-top:8px"><button id="btnSaveSetor">Salvar setor</button></div>
+          </div>
+          <div>
+            <label>Setor da área</label>
+            <select id="newAreaSetor"></select>
+            <label>Nova área</label>
+            <input id="newAreaNome" placeholder="Ex.: Cortadeiras">
+            <div class="row" style="margin-top:8px"><button id="btnSaveArea">Salvar área</button></div>
+          </div>
+          <div>
+            <label>Carga inicial automática</label>
+            <div class="small">Cria UPA, UPGR e áreas base.</div>
+            <div class="row" style="margin-top:8px"><button id="btnSeedBase" class="warn">Inserir base inicial</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-historico" class="hidden">
+      <div class="card"><h3>Histórico</h3><div id="historyList"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "prometeon_firebase_config_v2";
+let auth = null, db = null, secondaryAuth = null, firebaseReady = false, dataBound = false;
+const $ = id => document.getElementById(id);
+const state = {
+  user:null, profile:null, setores:[], areas:[], materiais:[], tasks:[], users:[], history:[], plans:[],
+  taskMaterialsDraft:[], currentPlan: null
+};
+
+function hideLoading(){ $("loading").style.display = "none"; }
+function esc(s){ return String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function setMsg(id,msg,ok=false){ const el=$(id); if(!el) return; el.textContent=msg; el.style.color = ok ? "#9ff0b1" : "#ffb2b2"; }
+function showFatal(msg){ $("fatalCard").classList.remove("hidden"); $("fatalMsg").textContent = msg; hideLoading(); }
+function showSetup(){ $("setupCard").classList.remove("hidden"); $("authCard").classList.add("hidden"); $("app").classList.add("hidden"); $("topbar").classList.add("hidden"); hideLoading(); }
+function showAuth(login=true){ $("setupCard").classList.add("hidden"); $("authCard").classList.remove("hidden"); $("app").classList.add("hidden"); $("topbar").classList.add("hidden"); $("loginBox").classList.toggle("hidden", !login); $("bootstrapBox").classList.toggle("hidden", login); hideLoading(); }
+function showApp(){ $("setupCard").classList.add("hidden"); $("authCard").classList.add("hidden"); $("app").classList.remove("hidden"); $("topbar").classList.remove("hidden"); hideLoading(); }
+function statusLabel(v){ return ({aberta:"Aberta",em_atendimento:"Em atendimento",concluida:"Concluída",aguardando_material:"Aguardando material",aguardando_parada:"Aguardando parada",nao_concluida:"Não concluída"})[v]||v||"-"; }
+function materialStatusLabel(v){ return ({nao_definido:"Não definido",sem_material:"Sem material",material_separado:"Material separado",aguardando_material:"Aguardando material"})[v]||v||"-"; }
+function isGlobal(){ return state.profile?.role === "gestor_global"; }
+function isAreaManager(){ return state.profile?.role === "gestor_area"; }
+function anyGestor(){ return isGlobal() || isAreaManager(); }
+function sortByNome(arr){ return arr.slice().sort((a,b)=>String(a.nome||a.name||"").localeCompare(String(b.nome||b.name||""),"pt-BR")); }
+function fill(el,arr,placeholder,labelField="nome"){ el.innerHTML = "<option value=''>"+placeholder+"</option>" + arr.map(x=>"<option value='"+x.id+"'>"+esc(x[labelField]||x.nome||x.name)+"</option>").join(""); }
+function wa(text){ window.open("https://wa.me/?text="+encodeURIComponent(text), "_blank"); }
+function saveConfig(obj){ localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); }
+function getConfig(){ try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch { return null; } }
+function clearConfig(){ localStorage.removeItem(STORAGE_KEY); }
+function must(v,msg){ if(!v) throw new Error(msg); return v; }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function toNum(v){ const n = Number(v); return Number.isFinite(n) ? n : 0; }
+function taskPriorityValue(task){
+  const crit = {alta:300, media:200, baixa:100}[task.criticidade || "baixa"] || 100;
+  const material = {material_separado:30, sem_material:25, nao_definido:10, aguardando_material:-999}[task.materialStatus || "nao_definido"] || 0;
+  const old = task.createdAt?.toMillis ? Math.floor(task.createdAt.toMillis()/100000000) : 0;
+  return crit + material + old/1000000;
+}
+function saveStatefulText(id,key){
+  const el = $(id);
+  if(!el) return;
+  const val = sessionStorage.getItem(key);
+  if(val !== null) el.value = val;
+  el.addEventListener("input", ()=>sessionStorage.setItem(key, el.value));
+}
+window.addEventListener("error", e => showFatal("Erro JavaScript: " + e.message));
+window.addEventListener("unhandledrejection", e => showFatal("Promise rejeitada: " + (e.reason?.message || e.reason || "erro desconhecido")));
+
+document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click", ()=>applyTab(btn.dataset.tab)));
+function applyTab(tab){
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  const btn=document.querySelector(".tab[data-tab='"+tab+"']");
+  if(btn) btn.classList.add("active");
+  ["dashboard","programacao","pendencias","materiais","usuarios","estrutura","historico"].forEach(id=>$("tab-"+id).classList.toggle("hidden", id!==tab));
+}
+
+$("authTabLogin").onclick = ()=>showAuth(true);
+$("authTabBootstrap").onclick = ()=>showAuth(false);
+$("authTabSetup").onclick = ()=>showSetup();
+
+$("btnUseSample").onclick = ()=>{
+  $("firebaseConfigInput").value = JSON.stringify({
+    apiKey:"COLE_AQUI",
+    authDomain:"SEU_PROJETO.firebaseapp.com",
+    projectId:"SEU_PROJECT_ID",
+    storageBucket:"SEU_PROJETO.firebasestorage.app",
+    messagingSenderId:"SEU_SENDER_ID",
+    appId:"SEU_APP_ID"
+  }, null, 2);
+};
+$("btnClearConfig").onclick = ()=>{ clearConfig(); setMsg("setupMsg","Configuração removida."); };
+$("btnSaveConfig").onclick = async ()=>{
+  try{
+    const obj = JSON.parse($("firebaseConfigInput").value.trim());
+    ["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId"].forEach(k=>must(obj[k],"Campo ausente: "+k));
+    saveConfig(obj);
+    setMsg("setupMsg","Configuração salva.", true);
+    await startFirebase();
+  }catch(e){ setMsg("setupMsg", e.message || String(e)); }
+};
+
+$("btnLogin").onclick = async ()=>{
+  try{ must(firebaseReady, "Firebase não iniciado."); await auth.signInWithEmailAndPassword($("authEmail").value.trim(), $("authPass").value); setMsg("authMsg","Login realizado.", true); }
+  catch(e){ setMsg("authMsg", e.message || String(e)); }
+};
+$("btnResetPassword").onclick = async ()=>{
+  try{ must(firebaseReady, "Firebase não iniciado."); const email = $("authEmail").value.trim(); must(email, "Informe o email."); await auth.sendPasswordResetEmail(email); setMsg("authMsg","Email de redefinição enviado.", true); }
+  catch(e){ setMsg("authMsg", e.message || String(e)); }
+};
+$("btnBootstrap").onclick = async ()=>{
+  try{
+    must(firebaseReady, "Firebase não iniciado.");
+    const name=$("bootName").value.trim(), email=$("bootEmail").value.trim(), pass=$("bootPass").value;
+    must(name, "Informe o nome."); must(email, "Informe o email."); must(pass.length >= 6, "Senha mínima: 6 caracteres.");
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await db.collection("users").doc(cred.user.uid).set({
+      uid: cred.user.uid, name, email, role:"gestor_global", setorPrincipalId:"", areaPrincipalId:"", active:true,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, {merge:true});
+    setMsg("bootMsg","Gestor global criado com sucesso.", true);
+  }catch(e){ setMsg("bootMsg", e.message || String(e)); }
+};
+$("btnLogout").onclick = ()=>auth.signOut();
+
+async function ensureUserProfile(user){
+  const ref = db.collection("users").doc(user.uid);
+  const snap = await ref.get();
+  if(snap.exists){
+    const data = snap.data() || {};
+    if(data.active !== true) throw new Error("Usuário desativado no Firestore.");
+    return {id:snap.id, ...data};
+  }
+  const totalUsers = await db.collection("users").limit(1).get();
+  const profile = {
+    uid: user.uid,
+    name: user.displayName || user.email?.split("@")[0] || "Usuário",
+    email: user.email || "",
+    role: totalUsers.empty ? "gestor_global" : "manutentor",
+    setorPrincipalId: "",
+    areaPrincipalId: "",
+    active: true,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  await ref.set(profile, {merge:true});
+  return {id:user.uid, ...profile};
+}
+
+function renderTop(){
+  $("userTag").textContent = `${state.profile?.name || state.user?.email || ""} • ${state.profile?.role || ""}`;
+  $("scopeInfo").textContent = isGlobal() ? "Gestor global: cria usuários, estrutura, materiais e controla programação." : isAreaManager() ? "Gestor de área: programa o dia, prepara materiais e acompanha." : "Manutentor: cria pendências e atualiza status.";
+  $("userCreateBox").classList.toggle("hidden", !isGlobal());
+}
+function renderDashboard(){
+  const total = state.tasks.length, abertas = state.tasks.filter(t=>t.status==="aberta").length, concl = state.tasks.filter(t=>t.status==="concluida").length, aguardMat = state.tasks.filter(t=>t.materialStatus==="aguardando_material").length;
+  $("kpis").innerHTML =
+    `<div class="kpi"><div class="small">Pendências totais</div><strong>${total}</strong></div>`+
+    `<div class="kpi"><div class="small">Abertas</div><strong>${abertas}</strong></div>`+
+    `<div class="kpi"><div class="small">Concluídas</div><strong>${concl}</strong></div>`+
+    `<div class="kpi"><div class="small">Aguardando material</div><strong>${aguardMat}</strong></div>`;
+  const alerts = [];
+  const semPrep = state.tasks.filter(t=>t.materialStatus==="nao_definido").length;
+  if(semPrep>0) alerts.push(`Há ${semPrep} pendências sem preparo de material definido.`);
+  if(aguardMat>0) alerts.push(`Há ${aguardMat} pendências aguardando material e fora da programação.`);
+  $("alerts").innerHTML = alerts.length ? alerts.map(a=>`<div class="error">${esc(a)}</div>`).join("") : `<div class="ok">Sem alertas críticos.</div>`;
+}
+function renderTaskMaterialDraft(){
+  $("taskMaterialDraftList").innerHTML = state.taskMaterialsDraft.map((m,idx)=>`
+    <div class="item tight">
+      <div class="between">
+        <div><strong>${esc(m.nome)}</strong><div class="small">Quantidade: ${m.quantidade} ${esc(m.unidade || "un")}</div></div>
+        <button class="danger" onclick="removeDraftMaterial(${idx})">Remover</button>
+      </div>
+    </div>`).join("") || `<div class="small">Nenhum material adicionado.</div>`;
+}
+window.removeDraftMaterial = function(idx){
+  state.taskMaterialsDraft.splice(idx,1);
+  renderTaskMaterialDraft();
+};
+function renderTasks(){
+  $("taskList").innerHTML = state.tasks.map(t=>`
+    <div class="item">
+      <div class="between">
+        <div>
+          <strong>${esc(t.title)}</strong>
+          <div class="small">${esc(t.setor||"")} • ${esc(t.area||"")} • ${esc(t.machine||"")}</div>
+          <div class="small">Criticidade: ${esc(t.criticidade||"-")} • Esforço: ${esc(String(t.esforco||"-"))} • Técnicos: ${esc(String(t.qtdManutentores||1))}</div>
+          <div class="small">Preparação: ${toNum(t.horasPreparacao).toFixed(1)}h • Execução: ${toNum(t.horasExecucao).toFixed(1)}h</div>
+          <div class="small">${esc(t.note||"")}</div>
+        </div>
+        <div class="row">
+          <span class="pill status-${t.status||"aberta"}">${esc(statusLabel(t.status))}</span>
+          <span class="pill material-${t.materialStatus||"nao_definido"}">${esc(materialStatusLabel(t.materialStatus))}</span>
+          <button class="warn" onclick="sendTaskWA('${t.id}')">WhatsApp</button>
+        </div>
+      </div>
+      <div class="small" style="margin-top:8px">${(t.materiais||[]).length ? "Materiais: " + t.materiais.map(m=>`${m.nome} (${m.quantidade} ${m.unidade||"un"})`).join(", ") : "Sem materiais cadastrados."}</div>
+      <div class="row tight" style="margin-top:8px">
+        <button onclick="setTaskStatus('${t.id}','aberta')">Aberta</button>
+        <button onclick="setTaskStatus('${t.id}','em_atendimento')">Atendimento</button>
+        <button onclick="setTaskStatus('${t.id}','concluida')">Concluir</button>
+        <button onclick="setTaskStatus('${t.id}','aguardando_parada')">Parada</button>
+        <button onclick="setTaskStatus('${t.id}','nao_concluida')">Não concluída</button>
+      </div>
+      <div class="row tight" style="margin-top:8px">
+        <button class="success" onclick="setMaterialStatus('${t.id}','material_separado')">Material separado</button>
+        <button class="warn" onclick="setMaterialStatus('${t.id}','nao_definido')">Preparar materiais</button>
+        <button class="danger" onclick="setMaterialStatus('${t.id}','aguardando_material')">Aguardando material</button>
+        <button onclick="setMaterialStatus('${t.id}','sem_material')">Sem material</button>
+      </div>
+    </div>`).join("") || `<div class="small">Nenhuma pendência.</div>`;
+}
+function renderMaterials(){
+  $("materialsList").innerHTML = sortByNome(state.materiais).map(m=>`
+    <div class="item">
+      <div class="between">
+        <div><strong>${esc(m.nome)}</strong><div class="small">${esc(m.categoria||"-")} • ${esc(m.unidade||"un")}</div></div>
+      </div>
+    </div>`).join("") || `<div class="small">Nenhum material cadastrado.</div>`;
+}
+function renderUsers(){
+  $("userList").innerHTML = state.users.map(u=>`
+    <div class="item">
+      <div class="between">
+        <div><strong>${esc(u.name||"-")}</strong><div class="small">${esc(u.email||"-")} • ${esc(u.role||"-")}</div></div>
+        <div class="row"><span class="pill">${u.active===true?"Ativo":"Inativo"}</span></div>
+      </div>
+    </div>`).join("") || `<div class="small">Nenhum usuário.</div>`;
+}
+function renderHistory(){
+  $("historyList").innerHTML = state.history.map(h=>`
+    <div class="item">
+      <strong>${esc(h.title||h.type||"Registro")}</strong>
+      <div class="small">${esc(h.userName||"-")} • ${new Date(h.createdAt?.toDate ? h.createdAt.toDate() : h.createdAt || Date.now()).toLocaleString("pt-BR")}</div>
+    </div>`).join("") || `<div class="small">Sem histórico.</div>`;
+}
+
+window.sendTaskWA = function(id){
+  const t = state.tasks.find(x=>x.id===id); if(!t) return;
+  wa(`Pendência\nTítulo: ${t.title||"-"}\nSetor: ${t.setor||"-"}\nÁrea: ${t.area||"-"}\nMáquina: ${t.machine||"-"}\nCriticidade: ${t.criticidade||"-"}\nStatus: ${statusLabel(t.status||"aberta")}\nMaterial: ${materialStatusLabel(t.materialStatus||"nao_definido")}\nPreparação: ${toNum(t.horasPreparacao).toFixed(1)}h\nExecução: ${toNum(t.horasExecucao).toFixed(1)}h\nQtd manutentores: ${t.qtdManutentores||1}`);
+};
+window.setTaskStatus = async function(id,status){
+  try{
+    await db.collection("tasks").doc(id).update({status, statusUpdatedByUid: state.user.uid, statusUpdatedByName: state.profile?.name || state.user.email, updatedAt: firebase.firestore.FieldValue.serverTimestamp()});
+    await db.collection("history").add({type:"task_status", taskId:id, status, userUid: state.user.uid, userName: state.profile?.name || state.user.email, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+  }catch(e){ showFatal("Falha ao atualizar status: " + (e.message || e)); }
+};
+window.setMaterialStatus = async function(id,materialStatus){
+  try{
+    const payload = {materialStatus, updatedAt: firebase.firestore.FieldValue.serverTimestamp()};
+    if(materialStatus === "aguardando_material") payload.status = "aguardando_material";
+    await db.collection("tasks").doc(id).update(payload);
+    await db.collection("history").add({type:"material_status", taskId:id, title:materialStatusLabel(materialStatus), userUid:state.user.uid, userName:state.profile?.name || state.user.email, createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  }catch(e){ showFatal("Falha ao atualizar material: " + (e.message || e)); }
+};
+
+$("btnAddTaskMaterial").onclick = ()=>{
+  try{
+    const materialId = $("taskMaterialSelect").value;
+    must(materialId, "Selecione um material.");
+    const quantidade = toNum($("taskMaterialQty").value);
+    must(quantidade > 0, "Informe quantidade válida.");
+    const material = state.materiais.find(x=>x.id===materialId);
+    must(material, "Material não encontrado.");
+    state.taskMaterialsDraft.push({materialId, nome:material.nome, quantidade, unidade:material.unidade || "un"});
+    renderTaskMaterialDraft();
+  }catch(e){ showFatal(e.message || String(e)); }
+};
+$("btnClearTaskMaterials").onclick = ()=>{ state.taskMaterialsDraft = []; renderTaskMaterialDraft(); };
+
+$("btnSaveTask").onclick = async ()=>{
+  try{
+    const title = $("taskTitle").value.trim(), setorId = $("taskSetor").value, areaId = $("taskArea").value, machine = $("taskMachine").value.trim();
+    must(title, "Informe o título."); must(setorId, "Selecione o setor."); must(areaId, "Selecione a área.");
+    const setor = state.setores.find(s=>s.id===setorId)?.nome || "", area = state.areas.find(a=>a.id===areaId)?.nome || "";
+    const payload = {
+      title, setorId, setor, areaId, area, machine,
+      criticidade: $("taskCriticality").value,
+      status: $("taskStatus").value,
+      materialStatus: $("taskMaterialStatus").value,
+      esforco: toNum($("taskEffort").value),
+      horasPreparacao: toNum($("taskPrepHours").value),
+      horasExecucao: toNum($("taskExecHours").value),
+      qtdManutentores: Math.max(1, Math.floor(toNum($("taskTechsRequired").value) || 1)),
+      materiais: state.taskMaterialsDraft.slice(),
+      note: $("taskNote").value.trim(),
+      createdByUid: state.user.uid,
+      createdByName: state.profile?.name || state.user.email,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    await db.collection("tasks").add(payload);
+    await db.collection("history").add({type:"task_create", title, userUid: state.user.uid, userName: state.profile?.name || state.user.email, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    ["taskTitle","taskMachine","taskNote"].forEach(id=>$(id).value="");
+    $("taskPrepHours").value = "0"; $("taskExecHours").value = "1"; $("taskTechsRequired").value = "1";
+    state.taskMaterialsDraft = []; renderTaskMaterialDraft();
+  }catch(e){ showFatal("Falha ao salvar pendência: " + (e.message || e)); }
+};
+
+$("btnSaveMaterial").onclick = async ()=>{
+  try{
+    const nome = $("materialName").value.trim(), categoria = $("materialCategory").value.trim(), unidade = $("materialUnit").value.trim() || "un";
+    must(nome, "Informe o nome do material.");
+    await db.collection("materiais").add({nome, categoria, unidade, ativo:true, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    $("materialName").value=""; $("materialCategory").value=""; $("materialUnit").value="un";
+  }catch(e){ showFatal("Falha ao salvar material: " + (e.message || e)); }
+};
+
+$("btnCreateUser").onclick = async ()=>{
+  try{
+    must(isGlobal(), "Somente gestor global cria usuário.");
+    const name = $("newUserName").value.trim(), email = $("newUserEmail").value.trim(), pass = $("newUserPass").value, role = $("newUserRole").value;
+    const setorPrincipalId = $("newUserSetor").value, areaPrincipalId = $("newUserArea").value;
+    must(name, "Informe o nome."); must(email, "Informe o email."); must(pass.length >= 6, "Senha mínima: 6 caracteres.");
+    const cred = await secondaryAuth.createUserWithEmailAndPassword(email, pass);
+    await db.collection("users").doc(cred.user.uid).set({
+      uid: cred.user.uid, name, email, role, setorPrincipalId, areaPrincipalId, active: true, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, {merge:true});
+    await secondaryAuth.signOut();
+    setMsg("createUserMsg","Usuário criado com sucesso.", true);
+  }catch(e){ setMsg("createUserMsg", e.message || String(e)); }
+};
+
+$("btnSaveSetor").onclick = async ()=>{
+  try{
+    must(isGlobal(), "Somente gestor global altera estrutura.");
+    const nome = $("newSetorNome").value.trim(); must(nome, "Informe o setor.");
+    await db.collection("setores").add({nome, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    $("newSetorNome").value = "";
+  }catch(e){ showFatal("Falha ao salvar setor: " + (e.message || e)); }
+};
+$("btnSaveArea").onclick = async ()=>{
+  try{
+    must(isGlobal(), "Somente gestor global altera estrutura.");
+    const setorId = $("newAreaSetor").value, nome = $("newAreaNome").value.trim();
+    must(setorId, "Selecione o setor."); must(nome, "Informe a área.");
+    await db.collection("areas").add({nome, setorId, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    $("newAreaNome").value = "";
+  }catch(e){ showFatal("Falha ao salvar área: " + (e.message || e)); }
+};
+$("btnSeedBase").onclick = async ()=>{
+  try{
+    must(isGlobal(), "Somente gestor global.");
+    const existing = await db.collection("setores").limit(1).get();
+    if(!existing.empty) return;
+    const s1 = await db.collection("setores").add({nome:"UPGR", createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    const s2 = await db.collection("setores").add({nome:"UPA", createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    for(const [setorId,nome] of [[s1.id,"Confecção"],[s1.id,"Cortadeiras"],[s1.id,"Frisos"],[s1.id,"Vulcanização"],[s2.id,"Confecção"],[s2.id,"Vulcanização"]]){
+      await db.collection("areas").add({setorId, nome, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    }
+  }catch(e){ showFatal("Falha ao inserir base: " + (e.message || e)); }
+};
+
+function buildPlanData(setorId, areaId, dateStr){
+  const usersArea = state.users.filter(u=>u.active===true && u.areaPrincipalId===areaId && (u.role==="manutentor" || u.role==="gestor_area" || u.role==="gestor_global"));
+  const eligible = state.tasks.filter(t =>
+    t.setorId===setorId &&
+    t.areaId===areaId &&
+    t.status!=="concluida" &&
+    t.status!=="aguardando_parada" &&
+    t.materialStatus!=="aguardando_material"
+  ).sort((a,b)=>taskPriorityValue(b)-taskPriorityValue(a));
+  const assignments = usersArea.map(u=>({
+    userId:u.id, name:u.name || u.email, hours:0, effort:0, tasks:[]
+  }));
+  const warnings = [];
+  for(const task of eligible){
+    const need = Math.max(1, Math.floor(toNum(task.qtdManutentores) || 1));
+    if(assignments.length < need){
+      warnings.push(`Sem equipe suficiente para "${task.title}" (${need} manutentores).`);
+      continue;
+    }
+    const ranked = assignments.slice().sort((a,b)=>(a.hours + a.effort*0.5) - (b.hours + b.effort*0.5));
+    const chosen = ranked.slice(0, need);
+    const prepHours = toNum(task.horasPreparacao);
+    const execHours = toNum(task.horasExecucao);
+    chosen.forEach((slot, idx)=>{
+      const hoursAdded = execHours + (idx===0 ? prepHours : 0);
+      slot.hours += hoursAdded;
+      slot.effort += toNum(task.esforco);
+      slot.tasks.push({
+        taskId: task.id,
+        title: task.title,
+        machine: task.machine || "",
+        criticidade: task.criticidade || "",
+        materialStatus: task.materialStatus || "nao_definido",
+        horasPreparacao: prepHours,
+        horasExecucao: execHours,
+        prepForThisTech: idx===0 ? prepHours : 0,
+        execForThisTech: execHours,
+        qtdManutentores: need,
+        esforco: toNum(task.esforco),
+        materiais: task.materiais || []
+      });
+    });
+  }
+
+  const prepTasks = [];
+  const materialsMap = {};
+  assignments.forEach(a=>{
+    a.tasks.forEach(t=>{
+      if(t.materialStatus !== "material_separado" && t.materialStatus !== "sem_material" && (t.materiais||[]).length){
+        prepTasks.push({...t, assignedTo:a.name});
+      }
+      (t.materiais||[]).forEach(m=>{
+        const key = m.materialId || m.nome;
+        if(!materialsMap[key]) materialsMap[key] = {nome:m.nome, quantidade:0, unidade:m.unidade||"un"};
+        materialsMap[key].quantidade += toNum(m.quantidade);
+      });
+    });
+  });
+
+  return {
+    date: dateStr,
+    setorId, areaId,
+    assignments,
+    prepTasks,
+    materialsList: Object.values(materialsMap).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")),
+    warnings
+  };
+}
+
+function renderPlan(plan){
+  state.currentPlan = plan;
+  const totalTasks = plan.assignments.reduce((s,a)=>s+a.tasks.length,0);
+  $("planSummary").innerHTML = `
+    <div class="ok">Programação gerada. Total de alocações: ${totalTasks}. Pendências com aguardando material ficaram fora do dia.</div>
+    ${plan.warnings.map(w=>`<div class="error">${esc(w)}</div>`).join("") || ""}
+  `;
+  $("planAssignments").innerHTML = plan.assignments.map(a=>{
+    const hoursPct = Math.min(100, (a.hours/8)*100);
+    const effortPct = Math.min(100, (a.effort/8)*100);
+    return `
+      <div class="item">
+        <strong>${esc(a.name)}</strong>
+        <div class="small">Horas planejadas: ${a.hours.toFixed(1)}h</div>
+        <div class="bar"><div class="fill-hours" style="width:${hoursPct}%"></div></div>
+        <div class="scale"><span>0h</span><span>8h</span></div>
+        <div class="small">Esforço: ${a.effort.toFixed(1)}</div>
+        <div class="bar"><div class="fill-effort" style="width:${effortPct}%"></div></div>
+        <div class="scale"><span>0</span><span>8</span></div>
+        ${(a.tasks||[]).map(t=>`
+          <div class="item">
+            <div class="between">
+              <div>
+                <strong>${esc(t.title)}</strong>
+                <div class="small">${esc(t.machine||"-")} • ${esc(t.criticidade||"-")} • equipe ${t.qtdManutentores}</div>
+                <div class="small">Preparação: ${t.prepForThisTech.toFixed(1)}h • Execução: ${t.execForThisTech.toFixed(1)}h</div>
+              </div>
+              <div class="row">
+                <span class="pill material-${t.materialStatus}">${esc(materialStatusLabel(t.materialStatus))}</span>
+              </div>
+            </div>
+          </div>
+        `).join("") || `<div class="small">Sem tarefas.</div>`}
+      </div>
+    `;
+  }).join("") || `<div class="small">Sem programação.</div>`;
+
+  $("prepSummary").innerHTML = plan.prepTasks.length
+    ? `<div class="error">Existem ${plan.prepTasks.length} alocações que exigem preparo de materiais para as atividades.</div>`
+    : `<div class="ok">Todas as pendências programadas estão com material separado ou sem material.</div>`;
+
+  $("prepList").innerHTML = plan.prepTasks.map(t=>`
+    <div class="item">
+      <div class="between">
+        <div>
+          <strong>${esc(t.title)}</strong>
+          <div class="small">Responsável programado: ${esc(t.assignedTo)} • Máquina: ${esc(t.machine||"-")}</div>
+          <div class="small">${(t.materiais||[]).map(m=>`${m.nome} (${m.quantidade} ${m.unidade||"un"})`).join(", ")}</div>
+        </div>
+        <div class="row tight">
+          <button class="success" onclick="setMaterialStatus('${t.taskId}','material_separado')">Material separado</button>
+          <button class="danger" onclick="setMaterialStatus('${t.taskId}','aguardando_material')">Aguardando material</button>
+        </div>
+      </div>
+    </div>
+  `).join("") || `<div class="small">Nenhuma atividade pendente de preparo.</div>`;
+
+  $("materialsDayList").innerHTML = plan.materialsList.map(m=>`
+    <div class="item"><strong>${esc(m.nome)}</strong><div class="small">${m.quantidade} ${esc(m.unidade||"un")}</div></div>
+  `).join("") || `<div class="small">Sem materiais no dia.</div>`;
+}
+
+$("btnProgramarDia").onclick = async ()=>{
+  try{
+    must(anyGestor(), "Somente gestor programa o dia.");
+    const setorId = $("planSetor").value, areaId = $("planArea").value, dateStr = $("planDate").value || todayStr();
+    must(setorId, "Selecione o setor."); must(areaId, "Selecione a área.");
+    const plan = buildPlanData(setorId, areaId, dateStr);
+    await db.collection("day_plans").doc(`${dateStr}_${setorId}_${areaId}`).set({
+      date: dateStr,
+      setorId, areaId,
+      assignments: plan.assignments,
+      prepTasks: plan.prepTasks,
+      materialsList: plan.materialsList,
+      warnings: plan.warnings,
+      generatedByUid: state.user.uid,
+      generatedByName: state.profile?.name || state.user.email,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, {merge:true});
+    await db.collection("history").add({type:"programar_dia", title:`Programação ${dateStr}`, userUid:state.user.uid, userName:state.profile?.name || state.user.email, createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    renderPlan(plan);
+  }catch(e){ showFatal("Falha ao programar dia: " + (e.message || e)); }
+};
+
+$("btnSendPlanWA").onclick = ()=>{
+  if(!state.currentPlan) return wa("Nenhuma programação gerada.");
+  const text = [
+    `Programação do dia ${state.currentPlan.date}`,
+    ...state.currentPlan.assignments.map(a=>`${a.name}\n` + (a.tasks||[]).map(t=>`- ${t.title} | prep ${t.prepForThisTech.toFixed(1)}h | exec ${t.execForThisTech.toFixed(1)}h | material ${materialStatusLabel(t.materialStatus)}`).join("\n"))
+  ].join("\n\n");
+  wa(text);
+};
+
+$("btnSendMaterialsWA").onclick = ()=>{
+  if(!state.currentPlan) return wa("Nenhuma programação gerada.");
+  const text = [
+    `Lista de materiais ${state.currentPlan.date}`,
+    ...(state.currentPlan.materialsList||[]).map(m=>`- ${m.nome} - ${m.quantidade} ${m.unidade||"un"}`)
+  ].join("\n");
+  wa(text);
+};
+
+$("btnSendSummaryWA").onclick = ()=>{
+  const total=state.tasks.length, abertas=state.tasks.filter(t=>t.status==="aberta").length, concl=state.tasks.filter(t=>t.status==="concluida").length;
+  wa(`Resumo Prometeon\nTotal de pendências: ${total}\nAbertas: ${abertas}\nConcluídas: ${concl}`);
+};
+
+async function bindData(){
+  if(dataBound) return;
+  dataBound = true;
+
+  db.collection("setores").onSnapshot(s=>{
+    state.setores = s.docs.map(d=>({id:d.id, ...d.data()}));
+    fill($("taskSetor"), sortByNome(state.setores), "Selecione setor");
+    fill($("newUserSetor"), sortByNome(state.setores), "Selecione setor");
+    fill($("newAreaSetor"), sortByNome(state.setores), "Selecione setor");
+    fill($("planSetor"), sortByNome(state.setores), "Selecione setor");
+  }, e=>showFatal("Falha em setores: " + e.message));
+
+  db.collection("areas").onSnapshot(s=>{
+    state.areas = s.docs.map(d=>({id:d.id, ...d.data()}));
+  }, e=>showFatal("Falha em áreas: " + e.message));
+
+  db.collection("materiais").onSnapshot(s=>{
+    state.materiais = s.docs.map(d=>({id:d.id, ...d.data()}));
+    fill($("taskMaterialSelect"), sortByNome(state.materiais), "Selecione material");
+    renderMaterials();
+  }, e=>showFatal("Falha em materiais: " + e.message));
+
+  db.collection("tasks").orderBy("createdAt","desc").onSnapshot(s=>{
+    state.tasks = s.docs.map(d=>({id:d.id, ...d.data()}));
+    renderTasks(); renderDashboard();
+  }, e=>showFatal("Falha em tasks: " + e.message));
+
+  db.collection("users").onSnapshot(s=>{
+    state.users = s.docs.map(d=>({id:d.id, ...d.data()}));
+    renderUsers();
+  }, e=>showFatal("Falha em users: " + e.message));
+
+  db.collection("history").orderBy("createdAt","desc").limit(80).onSnapshot(s=>{
+    state.history = s.docs.map(d=>({id:d.id, ...d.data()}));
+    renderHistory();
+  }, e=>showFatal("Falha em history: " + e.message));
+
+  db.collection("day_plans").orderBy("date","desc").limit(20).onSnapshot(s=>{
+    state.plans = s.docs.map(d=>({id:d.id, ...d.data()}));
+  }, e=>showFatal("Falha em day_plans: " + e.message));
+}
+
+$("taskSetor").onchange = ()=>{
+  fill($("taskArea"), state.areas.filter(a=>a.setorId === $("taskSetor").value), "Selecione área");
+};
+$("newUserSetor").onchange = ()=>{
+  fill($("newUserArea"), state.areas.filter(a=>a.setorId === $("newUserSetor").value), "Selecione área");
+};
+$("planSetor").onchange = ()=>{
+  fill($("planArea"), state.areas.filter(a=>a.setorId === $("planSetor").value), "Selecione área");
+};
+
+async function startFirebase(){
+  const cfg = getConfig();
+  if(!cfg){ showSetup(); return; }
+
+  try{
+    if(!firebase.apps.length){
+      firebase.initializeApp(cfg);
+      firebase.initializeApp(cfg, "secondary");
+    }
+    auth = firebase.auth();
+    db = firebase.firestore();
+    secondaryAuth = firebase.app("secondary").auth();
+    firebaseReady = true;
+
+    auth.onAuthStateChanged(async user=>{
+      try{
+        if(!user){ state.user=null; state.profile=null; showAuth(true); return; }
+        state.user = user;
+        state.profile = await ensureUserProfile(user);
+        showApp();
+        renderTop();
+        renderDashboard();
+        renderTaskMaterialDraft();
+        if(!$("planDate").value) $("planDate").value = todayStr();
+        bindData();
+      }catch(e){ showFatal("Falha no fluxo de autenticação: " + (e.message || e)); }
+    });
+
+    showAuth(true);
+  }catch(e){ showFatal("Falha ao iniciar Firebase. Verifique a configuração. " + (e.message || e)); }
+}
+
+(function init(){
+  hideLoading();
+  const cfg = getConfig();
+  $("firebaseConfigInput").value = cfg ? JSON.stringify(cfg, null, 2) : "";
+  saveStatefulText("firebaseConfigInput","firebaseConfigInput");
+  $("planDate").value = todayStr();
+  renderTaskMaterialDraft();
+  startFirebase();
+})();
+</script>
+</body>
+</html>
